@@ -1,0 +1,7 @@
+pika
+httpx
+psycopg[binary]
+pydantic
+tenacity
+prometheus-client
+pydantic-settings

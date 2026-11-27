@@ -1,0 +1,6 @@
+-r api/requirements-api.txt
+-r etl/requirements-etl.txt
+pytest
+pytest-asyncio
+httpx
+ruff
