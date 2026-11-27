@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "message_id": "2465633:2026-11-28",
+  "source": "nasa",
+  "fetched_at": "2026-11-27T09:30:00Z",
+  "approach_date": "2026-11-28",
+  "record": {
+    "id": "2465633",
+    "name": "465633 (2009 JR5)",
+    "estimated_diameter": { "kilometers": { "estimated_diameter_min": 0.2, "estimated_diameter_max": 0.45 } },
+    "is_potentially_hazardous_asteroid": true,
+    "close_approach_data": [
+      { "close_approach_date": "2026-11-28",
+        "relative_velocity": { "kilometers_per_hour": "65000.5" },
+        "miss_distance": { "kilometers": "5300000.2" } }
+    ]
+  }
+}
