@@ -31,8 +31,8 @@ distance as strings; the worker converts them.
 - Fetch window: today to today+7 days (NeoWs maximum is 7), every `FETCH_INTERVAL_SECONDS`.
 - NASA timeout/5xx/429: exponential backoff, then skip the cycle and try next cycle; never crash.
 - The same asteroid is published again every cycle. That is expected; the upsert makes it harmless.
-
-## Worker rules
+ 
+## Worker rules 
 - Prefetch 1. Ack ONLY after the DB commit.
 - Bad data (cannot be fixed by retrying): insert into `failed_records` (with raw body), then
   `basic_reject(requeue=False)` -> dead-letter queue. Never requeue bad data.
