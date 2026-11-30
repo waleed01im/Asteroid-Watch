@@ -1,49 +1,57 @@
 # RabbitMQ message contract (producer -> worker)
 
-## Broker objects (declared identically by producer AND worker)
+## Broker objects
+
 | Object | Name | Settings |
 |---|---|---|
-| Queue | `asteroids.jobs` | durable; args: `x-dead-letter-exchange=asteroids.dlx`, `x-dead-letter-routing-key=asteroids.failed` |
-| Dead-letter exchange | `asteroids.dlx` | direct, durable |
-| Dead-letter queue | `asteroids.failed` | durable, bound to `asteroids.dlx` with key `asteroids.failed` |
+| Main queue | `asteroid_jobs` | durable; `x-dead-letter-exchange=""`, `x-dead-letter-routing-key=asteroid_failed` |
+| Exchange / dead-letter exchange | Default exchange (`""`) | Built-in direct exchange; no custom exchange or binding needed |
+| Dead-letter queue | `asteroid_failed` | durable |
 
-Publish through the default exchange with routing key `asteroids.jobs`, `delivery_mode=2` (persistent),
-`content_type=application/json`, publisher confirms ON.
-Declare everything from ONE shared function in `etl/app/common/` (re-declaring a queue with different arguments
-fails with PRECONDITION_FAILED, and changing them later means deleting the queue).
+Publish to the default exchange with routing key `asteroid_jobs`, `delivery_mode=2`, `content_type=application/json`, and publisher confirmations enabled. The current shared queue declaration is `setup_queues(channel)` in `etl/publisher.py`; the future worker must use the same declarations.
 
-## Message body (JSON, UTF-8). One message = one asteroid on one approach date.
-| Field | Type | Notes |
+## Message body (UTF-8 JSON)
+
+One message contains one flattened asteroid/approach record. There is no outer envelope or nested `record` field in the current implementation.
+
+| Field | JSON type | Notes |
 |---|---|---|
-| `schema_version` | int | currently `1` |
-| `message_id` | string | `{neo_id}:{approach_date}` (best effort if the record has no id) |
-| `source` | string | `nasa` or `simulator` |
-| `fetched_at` | string | ISO-8601 UTC |
-| `approach_date` | string | `YYYY-MM-DD`, the date key from the NASA feed |
-| `record` | object | the RAW NASA asteroid object, untouched |
+| `asteroid_id` | string | NASA asteroid ID; maps to database `asteroid_id` |
+| `name` | string | Asteroid name |
+| `diameter_min_km` | number | Estimated minimum diameter in km |
+| `diameter_max_km` | number | Estimated maximum diameter in km |
+| `velocity_kmh` | string or number | Worker converts to a finite number |
+| `miss_distance_km` | string or number | Worker converts to a finite number |
+| `approach_date` | string | YYYY-MM-DD |
+| `is_hazardous` | boolean | NASA potentially hazardous flag |
 
-The producer does NOT validate or clean anything (otherwise bad records never reach the worker).
-[ASSUMED, Waris to verify on a real response] The worker finds the entry in `record.close_approach_data`
-whose `close_approach_date` equals `approach_date`; no match = bad record. NASA sends velocity and miss
-distance as strings; the worker converts them.
+Example: `contracts/examples/message.json`.
 
-## Producer rules
-- Fetch window: today to today+7 days (NeoWs maximum is 7), every `FETCH_INTERVAL_SECONDS`.
-- NASA timeout/5xx/429: exponential backoff, then skip the cycle and try next cycle; never crash.
-- The same asteroid is published again every cycle. That is expected; the upsert makes it harmless.
- 
-## Worker rules 
-- Prefetch 1. Ack ONLY after the DB commit.
-- Bad data (cannot be fixed by retrying): insert into `failed_records` (with raw body), then
-  `basic_reject(requeue=False)` -> dead-letter queue. Never requeue bad data.
-- Transient failure (DB down, connection lost): do NOT ack, requeue, retry later.
-- If writing to `failed_records` itself fails, treat it as transient (requeue), do not reject.
-- Order inside one job: upsert -> commit -> ack.
+## Producer (current implementation)
 
-## `failed_records.error_type` values
-`invalid_json`, `missing_field`, `bad_type`, `out_of_range`, `no_matching_approach`, `unknown`
+- Fetches NASA NeoWs data using asynchronous HTTPX and caller-supplied dates.
+- Makes at most three HTTP attempts with exponential backoff (1s, 2s), retrying network errors and selected HTTP statuses (429, 500, 502, 503, 504).
+- Returns `None` on handled extraction failure; an empty list means successful extraction with no records.
+- Flattens NASA data and currently selects `close_approach_data[0]`. Matching the approach to the feed date and handling missing nested fields remain open improvements.
+- Uses `asyncio.to_thread()` to invoke the synchronous Pika publisher. Publishes one persistent JSON message at a time and waits for confirmation before continuing.
+- A publish confirmation timeout leaves delivery uncertain; retries can produce duplicates. Unroutable-message handling and publishing retries are not yet implemented.
+- Dynamic dates, periodic scheduling, Retry-After handling and structured logging are planned, not implemented.
 
-## Simulator
-Same shape, `source: "simulator"`, published THROUGH RabbitMQ (never straight into the DB).
-Optional `BAD_RECORD_RATE` to mix in broken records for the dead-letter demo.
-Example: `contracts/examples/message.json`
+## Worker (planned)
+
+- Use prefetch 1 and manual acknowledgements. Validate the flat message and normalize numerical strings to finite numbers; reject missing/invalid fields and invalid ranges.
+- Map `asteroid_id` to `asteroid_id`; infer `source=nasa` for the current producer. Compute `is_close` using a configurable threshold agreed with the team (not yet specified).
+- Use `(asteroid_id, approach_date)` as the database identity. Upsert -> commit -> ACK. Preserve `first_seen_at`; increment `version` and update `changed_at` only for meaningful changes to stored asteroid data.
+- For permanently invalid data: write a failed record with the raw received body, commit, then reject without requeue so RabbitMQ routes it to `asteroid_failed`.
+- For transient failures (including failure to write a failed record): do not ACK; use bounded retry/backoff and requeue or reconnect as appropriate. Avoid tight requeue loops.
+- Derive `message_id` for failed-record logging as `asteroid_id:approach_date` when both fields are available; otherwise leave it null. The current wire format does not include `message_id`, `schema_version`, `source` or `fetched_at`.
+
+## Failed record error types (planned)
+
+`invalid_json`, `missing_field`, `bad_type`, `out_of_range`, `no_matching_approach`, `unknown`.
+
+`no_matching_approach` is reserved for future extraction/validation improvements; the flat message cannot independently verify the original NASA approach array.
+
+## Simulator (planned)
+
+Simulator support is not implemented. An explicit source discriminator must be agreed and added to the message contract before simulator messages can be distinguished from NASA messages. The simulator must publish through RabbitMQ, not directly into PostgreSQL.

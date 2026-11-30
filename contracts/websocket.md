@@ -1,12 +1,14 @@
 # API contract (API -> frontend): REST + WebSocket
 
 All paths sit under `/api` so the frontend needs one origin (Vite dev proxy now, nginx proxy in Docker). [ASSUMED]
+This is the planned API contract, not an implemented endpoint list. The worker maps incoming `asteroid_id` to stored/API `asteroid_id`; the frontend continues to use `asteroid_id`. See `message.md` for the broker format.
+
 Dates are `YYYY-MM-DD`, timestamps ISO-8601 UTC, numbers are real numbers (not strings).
 
 ## Asteroid object (same fields as the `asteroids` table)
-`neo_id, approach_date, name, diameter_min_km, diameter_max_km, velocity_kmh, miss_distance_km,
+`asteroid_id, approach_date, name, diameter_min_km, diameter_max_km, velocity_kmh, miss_distance_km,
 is_hazardous, is_close, source, version, first_seen_at, changed_at`
-Row identity = `(neo_id, approach_date)`. `version` only says how fresh it is.
+Row identity = `(asteroid_id, approach_date)`. `version` only says how fresh it is.
 
 ## REST
 | Endpoint | Purpose | Response |
@@ -29,7 +31,7 @@ OPEN: source of `active_workers` and `queue_depth` (RabbitMQ management HTTP API
 - `status` is sent every ~5s and on change.
 
 ## Client rules
-1. Keep rows in a map keyed by `neo_id + approach_date`. Ignore an incoming row if its `version` is <= the stored one.
+1. Keep rows in a map keyed by `asteroid_id + approach_date`. Ignore an incoming row if its `version` is <= the stored one.
 2. On every (re)connect: open the WebSocket FIRST, buffer its messages, then fetch `/api/asteroids`,
    then apply the buffered messages. This closes the gap between the fetch and the connection.
 3. Reconnect with backoff (1s, 2s, 4s ... max 10s) and repeat rule 2 after each reconnect.

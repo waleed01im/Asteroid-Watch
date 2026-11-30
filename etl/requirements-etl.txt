@@ -5,3 +5,4 @@ pydantic
 tenacity
 prometheus-client
 pydantic-settings
+python-dotenv

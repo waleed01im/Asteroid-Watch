@@ -1,9 +1,28 @@
+# Environment variables and secrets
+.env
+
+# Python virtual environments
+venv/
 .venv/
+
+# Python bytecode and cache
 __pycache__/
 *.pyc
+*.pyo
+
+# Testing and linting cache
 .pytest_cache/
 .ruff_cache/
-.env
+
+# Practice and experimental code
+practice/
+
+# Frontend dependencies
 node_modules/
+
+# Build outputs
 dist/
+build/
+
+# AI assistant configuration
 CLAUDE.md

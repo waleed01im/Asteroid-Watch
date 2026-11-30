@@ -1,5 +1,7 @@
+-- Planned worker mapping: asteroid_id -> asteroid_id; source = nasa for current producer.
+-- is_close is computed by the worker; threshold is not yet agreed.
 CREATE TABLE IF NOT EXISTS asteroids (
-    neo_id            TEXT             NOT NULL,
+    asteroid_id            TEXT             NOT NULL,
     approach_date     DATE             NOT NULL,
     name              TEXT             NOT NULL,
     diameter_min_km   DOUBLE PRECISION NOT NULL,
@@ -12,7 +14,7 @@ CREATE TABLE IF NOT EXISTS asteroids (
     version           INTEGER          NOT NULL DEFAULT 1,
     first_seen_at     TIMESTAMPTZ      NOT NULL DEFAULT now(),
     changed_at        TIMESTAMPTZ      NOT NULL DEFAULT now(),
-    PRIMARY KEY (neo_id, approach_date)
+    PRIMARY KEY (asteroid_id, approach_date)
 );
 
 CREATE INDEX IF NOT EXISTS idx_asteroids_changed_at    ON asteroids (changed_at);

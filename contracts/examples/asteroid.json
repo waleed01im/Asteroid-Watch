@@ -1,4 +1,15 @@
-{ "neo_id": "2465633", "approach_date": "2026-11-28", "name": "465633 (2009 JR5)",
-  "diameter_min_km": 0.2, "diameter_max_km": 0.45, "velocity_kmh": 65000.5,
-  "miss_distance_km": 5300000.2, "is_hazardous": true, "is_close": true, "source": "nasa",
-  "version": 1, "first_seen_at": "2026-11-27T09:30:02Z", "changed_at": "2026-11-27T09:30:02Z" }
+{
+  "asteroid_id": "2465633",
+  "approach_date": "2026-11-28",
+  "name": "465633 (2009 JR5)",
+  "diameter_min_km": 0.2,
+  "diameter_max_km": 0.45,
+  "velocity_kmh": 65000.5,
+  "miss_distance_km": 5300000.2,
+  "is_hazardous": true,
+  "is_close": true,
+  "source": "nasa",
+  "version": 1,
+  "first_seen_at": "2026-11-27T09:30:02Z",
+  "changed_at": "2026-11-27T09:30:02Z"
+}
