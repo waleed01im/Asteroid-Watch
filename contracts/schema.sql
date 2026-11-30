@@ -1,5 +1,4 @@
--- Planned worker mapping: asteroid_id -> asteroid_id; source = nasa for current producer.
--- is_close is computed by the worker; threshold is not yet agreed.
+
 CREATE TABLE IF NOT EXISTS asteroids (
     asteroid_id            TEXT             NOT NULL,
     approach_date     DATE             NOT NULL,

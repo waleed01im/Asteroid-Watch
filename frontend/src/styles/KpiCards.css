@@ -1,0 +1,41 @@
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi-label { color: var(--text-2); font-size: 12px; text-transform: uppercase; }
+.kpi-value { font-size: 28px; margin-top: 4px; }
+.kpi-value.red { color: var(--red); }
+.kpi-value.amber { color: var(--amber); }
+.kpi-value.blue { color: var(--blue); }
+.kpi-head { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+.kpi-head svg { font-size: 16px; flex-shrink: 0; }
+
+.kpi-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.kpi-meter { height: 3px; background: var(--border); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.kpi-meter-fill { height: 100%; }
+.kpi-meter-fill.red { background: var(--red); }
+.kpi-meter-fill.amber { background: var(--amber); }
+.kpi-meter-fill.blue { background: var(--blue); }
+
+
+.one ,.two ,.three ,.four {
+    border: 1px solid var(--border);
+    transition: border-color box-shadow  transform .6s all;
+}
+.one:hover{
+    border-color: var(--text-2);
+    box-shadow: 0 0 4px var(--text-2);
+    transform: translateY(-2px);
+}
+.two:hover{
+    border-color: var(--red);
+    box-shadow: 0 0 4px var(--red);
+    transform: translateY(-2px);
+}
+.three:hover{
+    border-color: var(--amber);
+    box-shadow: 0 0 4px var(--amber);
+    transform: translateY(-2px);
+}
+.four:hover{
+    border-color: var(--blue);
+    box-shadow: 0 0 4px var(--blue);
+    transform: translateY(-2px);
+}
