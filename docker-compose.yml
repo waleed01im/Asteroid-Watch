@@ -1,8 +1,67 @@
 services:
+  worker:
+    image: asteroid-etl:local
+    build:
+      context: ./etl
+    command: ["python", "worker_main.py"]
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      - rabbitmq
+      - postgres
+    restart: unless-stopped
+
+  producer:
+    image: asteroid-etl:local
+    command: ["python", "producer_main.py"]
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      NASA_API_KEY: ${NASA_API_KEY:?Set NASA_API_KEY in .env}
+      PUBLISH_INTERVAL_SECONDS: "180"
+    depends_on:
+      - rabbitmq
+    restart: "no"
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: asteroid-rabbitmq
+
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
+
     restart: unless-stopped
+
+
+  postgres:
+    image: postgres:17
+    container_name: asteroid-postgres
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./contracts/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+
+    restart: unless-stopped
+
+
+volumes:
+  postgres_data:

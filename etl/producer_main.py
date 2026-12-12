@@ -4,7 +4,7 @@ import os
 import time
 import asyncio
 from publisher import publish_asteroids
-
+from datetime import datetime, timedelta, timezone
 
 load_dotenv()
 
@@ -66,51 +66,81 @@ async def fetch_asteroids(start_date, end_date):
             await asyncio.sleep(delay)
 
 
-
     result = []
 
     for date, records in data["near_earth_objects"].items():
+
         for asteroid in records:
 
             diameter = asteroid["estimated_diameter"]["kilometers"]
-            approach = asteroid["close_approach_data"][0]
-            velocity = approach["relative_velocity"]
-            distance = approach["miss_distance"]
 
-            result.append({
-                "asteroid_id": asteroid["id"],
-                "name": asteroid["name"],
-                "diameter_min_km": diameter["estimated_diameter_min"],
-                "diameter_max_km": diameter["estimated_diameter_max"],
-                "velocity_kmh": velocity["kilometers_per_hour"],
-                "miss_distance_km": distance["kilometers"],
-                "approach_date": approach["close_approach_date"],
-                "is_hazardous": asteroid["is_potentially_hazardous_asteroid"]
-            })
+            for approach in asteroid["close_approach_data"]:
+
+                velocity = approach["relative_velocity"]
+                distance = approach["miss_distance"]
+
+                result.append({
+
+                    # Identification
+                    "asteroid_id": asteroid["id"],
+                    "name": asteroid["name"],
+
+                    # Physical characteristics
+                    "absolute_magnitude_h": asteroid.get("absolute_magnitude_h"),
+                    "diameter_min_km": diameter["estimated_diameter_min"],
+                    "diameter_max_km": diameter["estimated_diameter_max"],
+
+                    # Velocity
+                    "velocity_kmh": velocity["kilometers_per_hour"],
+
+                    # Distance
+                    "miss_distance_km": distance["kilometers"],
+                    "miss_distance_lunar": distance.get("lunar"),
+                    "miss_distance_au": distance.get("astronomical"),
+
+                    # Approach information
+                    "approach_date": approach["close_approach_date"],
+                    "approach_date_full": approach.get("close_approach_date_full"),
+                    "approach_epoch_ms": approach.get("epoch_date_close_approach"),
+                    "orbiting_body": approach.get("orbiting_body"),
+
+                    # Hazard classification
+                    "is_hazardous": asteroid["is_potentially_hazardous_asteroid"],
+                    "is_sentry_object": asteroid.get("is_sentry_object")
+
+                })
 
     return result
 
 
+async def publish_once():
+    start_date = datetime.now(timezone.utc).date()
+    end_date = start_date + timedelta(days=6)
+
+    print(f"Fetching asteroid approaches from {start_date} to {end_date}")
+    asteroids = await fetch_asteroids(
+        start_date.isoformat(),
+        end_date.isoformat(),
+    )
+
+    if asteroids is None:
+        print("Extraction failed. Will retry on the next cycle.")
+        return
+
+    print(f"Total asteroids: {len(asteroids)}")
+    if asteroids:
+        try:
+            await asyncio.to_thread(publish_asteroids, asteroids)
+        except Exception as exc:
+            print(f"Publishing failed ({type(exc).__name__}). Will retry on the next cycle.")
+
 
 async def main():
-    asteroids = await fetch_asteroids(
-        "2026-11-28",
-        "2026-11-29"
-    )
-    if asteroids is None:
-        print("Extraction failed")
-        return
-    print("Total asteroids:", len(asteroids))
-    try:
-        await asyncio.to_thread(
-            publish_asteroids,
-            asteroids
-        )
-    except Exception as e:
-        print("Publishing failed:", type(e).__name__)
+    interval = int(os.getenv("PUBLISH_INTERVAL_SECONDS", "300"))
+    if interval <= 0:
+        raise ValueError("PUBLISH_INTERVAL_SECONDS must be greater than zero")
 
-
-if __name__ == "__main__":
-    asyncio.run(main())
-
-
+    while True:
+        await publish_once()
+        print(f"Next fetch in {interval} seconds")
+        await asyncio.sleep(interval)
