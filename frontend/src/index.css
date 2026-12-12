@@ -1,7 +1,7 @@
 :root {
   --void: #050505;
   --space: #0a0a0a;
-  --panel: rgba(35, 42, 43, 0.72);
+  --panel: rgba(35, 42, 43, 0.72); 
   --panel-solid: #151719;
   --panel-2: #202426;
   --border: #343a3c;
@@ -23,52 +23,75 @@ body {
   margin: 0;
   background: var(--void);
   color: var(--text);
-  font-family: var(--mono); 
+  font-family: var(--mono);
 }
-
+/* Base HUD Panel (Shared by all pages) */
 .hud-panel {
   background: var(--panel);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 10px;
-  padding: 12px;
+  padding: 12px;  
 }
 
+/* App Layout */
+.app { 
+  margin: 0 auto; 
+  padding: 2px 16px 10px; 
+}
 
-.app { margin: 0 auto; padding: 2px 16px 10px; }
+/* --- TOPBAR (From Image) --- */
+.topbar { 
+  display: flex; 
+  align-items: center; 
+  justify-content: space-between; 
+  height: 50px; 
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
 
-.empty { color: var(--muted); }
+.app-logo { display: flex; align-items: center; gap: 8px; }
+.app-logo h1 { font-size: 14px; font-weight: 700; letter-spacing: 2px; margin: 0; color: var(--text); }
+.logo-icon { color: var(--cyan-2); }
 
-
-.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-.tabs { display: flex; gap: 8px; }
+.tabs { display: flex; gap: 20px; }
 .tab {
-  background: transparent;
-  color: var(--text-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-family: inherit;
-  cursor: pointer;
+  background: transparent; border: none; color: var(--muted);
+  font-size: 10px; font-weight: 600; letter-spacing: 1px; cursor: pointer;
+  font-family: var(--mono);
+  transition: color 0.2s;
 }
-.tab:hover { color: var(--cyan); }
-.tab.active { color: var(--cyan); border-color: var(--cyan-2); }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--cyan); border-bottom: 1px solid var(--cyan); padding-bottom: 4px; }
 
+.top-status {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10px; color: var(--text-2); letter-spacing: 1px;
+}
+.live-dot { width: 6px; height: 6px; background: var(--safe); border-radius: 50%; box-shadow: 0 0 6px var(--safe); }
 
-/* Analytics ROWS */
-
-.row{
+/* --- GRID LAYOUTS (Analytics Page) --- */
+.row {
   display: grid;
   gap: 16px;
   margin-bottom: 16px;
 }
 
-.row2{
-  grid-template-columns: 1.75fr 1.25fr ;
-  width: 100%;
+.row2 { grid-template-columns: 0.65fr 1.35fr 1fr; }
+.row3 { grid-template-columns: repeat(4,minmax(0, 1fr)); width: 100%; justify-items: stretch; }
+.row4 { grid-template-columns: 1fr; width: 100%; }
+
+@media (max-width: 1200px) {
+  .row2 { grid-template-columns: 1fr 1fr; }
+  .row1, .row3 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .row1, .row2, .row3 { grid-template-columns: 1fr; }
 }
 
-.row3{
-  grid-template-columns: 1fr ;
-  width: 100%;
-}
+/* --- CUSTOM SCROLLBAR --- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--void); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-2); }
+* { scrollbar-width: thin; scrollbar-color: var(--border) var(--void); }
