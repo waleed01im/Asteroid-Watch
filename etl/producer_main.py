@@ -166,7 +166,7 @@ async def publish_once():
 async def main():
 
     interval = int(
-        os.getenv("PUBLISH_INTERVAL_SECONDS", "180")
+        os.getenv("PUBLISH_INTERVAL_SECONDS", "900")
     )
 
     if interval <= 0:
