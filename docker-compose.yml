@@ -1,22 +1,74 @@
 services:
+  api:
+    image: asteroid-api:local
+
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+
+    container_name: asteroid-api
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+      RABBITMQ_MANAGEMENT_URL: http://rabbitmq:15672
+      RABBITMQ_STATUS_USER: ${RABBITMQ_STATUS_USER}
+      RABBITMQ_STATUS_PASSWORD: ${RABBITMQ_STATUS_PASSWORD}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+
+
   worker:
     image: asteroid-etl:local
+
     build:
       context: ./etl
+
     command: ["python", "worker_main.py"]
+
+    deploy:
+      replicas: 2
+
     environment:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+      CLOSE_DISTANCE_KM: ${CLOSE_DISTANCE_KM:-1000000}
+
     depends_on:
-      - rabbitmq
-      - postgres
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
     restart: unless-stopped
 
   producer:
@@ -29,17 +81,31 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       NASA_API_KEY: ${NASA_API_KEY:?Set NASA_API_KEY in .env}
       PUBLISH_INTERVAL_SECONDS: "180"
+
     depends_on:
-      - rabbitmq
-    restart: "no"
+      rabbitmq:
+        condition: service_healthy
+
+    restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:4-management
     container_name: asteroid-rabbitmq
+    hostname: ${RABBITMQ_HOSTNAME:?Set RABBITMQ_HOSTNAME}
 
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
     restart: unless-stopped
 
@@ -59,9 +125,19 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./contracts/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
     restart: unless-stopped
 
 
 volumes:
   postgres_data:
+
+  rabbitmq_data:
+    external: true
+    name: ${RABBITMQ_VOLUME:?Set RABBITMQ_VOLUME}

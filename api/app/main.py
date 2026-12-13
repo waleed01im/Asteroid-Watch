@@ -8,10 +8,45 @@ import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
 
+import asyncio
+
+from fastapi import WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from starlette.concurrency import run_in_threadpool
+
 from etl.database import get_connection
 
 app = FastAPI(title="Asteroid Watch API")
 logger = logging.getLogger("uvicorn.error")
+ASTEROID_COLUMNS = """
+    asteroid_id,
+    approach_date,
+    name,
+    diameter_min_km,
+    diameter_max_km,
+    velocity_kmh,
+    miss_distance_km,
+    approach_epoch_ms,
+    is_hazardous,
+    is_close,
+    source,
+    version,
+    first_seen_at,
+    changed_at
+"""
+
+def read_changed_asteroids(since: datetime) -> list[dict]:
+    query = f"""
+        SELECT {ASTEROID_COLUMNS}
+        FROM asteroids
+        WHERE changed_at >= %s
+        ORDER BY changed_at, asteroid_id, approach_date
+    """
+
+    with get_connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(query, (since,))
+            return cursor.fetchall()
 
 
 def read_queue_status() -> tuple[int | None, int | None]:
@@ -20,8 +55,9 @@ def read_queue_status() -> tuple[int | None, int | None]:
 
     if not user or not password:
         logger.warning(
-            "RabbitMQ status: RABBITMQ_USER or RABBITMQ_PASSWORD is missing"
-        )
+        "RabbitMQ status: RABBITMQ_STATUS_USER or "
+        "RABBITMQ_STATUS_PASSWORD is missing"
+    )
         return None, None
 
     base_url = os.getenv(
@@ -73,7 +109,7 @@ def list_asteroids(
 ):
     today = datetime.now(timezone.utc).date()
     start = from_date if from_date is not None else today
-    end = to_date if to_date is not None else today + timedelta(days=7)
+    end = to_date if to_date is not None else today + timedelta(days=6)
 
     if start > end:
         raise HTTPException(
@@ -81,11 +117,8 @@ def list_asteroids(
             detail="The 'from' date must be on or before the 'to' date.",
         )
 
-    query = """
-        SELECT asteroid_id, approach_date, name,
-               diameter_min_km, diameter_max_km, velocity_kmh,
-               miss_distance_km, is_hazardous, is_close,
-               source, version, first_seen_at, changed_at
+    query = f"""
+        SELECT {ASTEROID_COLUMNS}
         FROM asteroids
         WHERE approach_date BETWEEN %s AND %s
     """
@@ -137,3 +170,44 @@ def pipeline_status():
         "active_workers": active_workers,
         "queue_depth": queue_depth,
     }
+
+@app.websocket("/api/ws")
+async def pipeline_websocket(websocket: WebSocket):
+    await websocket.accept()
+
+    overlap = timedelta(seconds=5)
+    since = datetime.now(timezone.utc) - overlap
+
+    try:
+        while True:
+            poll_started = datetime.now(timezone.utc)
+
+            try:
+                rows = await run_in_threadpool(read_changed_asteroids, since)
+            except psycopg.OperationalError:
+                logger.warning("WebSocket: PostgreSQL change read failed")
+            else:
+                for row in rows:
+                    await websocket.send_json(
+                        jsonable_encoder({"type": "upsert", "asteroid": row})
+                    )
+
+                since = poll_started - overlap
+
+            status = await run_in_threadpool(pipeline_status)
+            await websocket.send_json(
+                jsonable_encoder({"type": "status", **status})
+            )
+
+            try:
+                event = await asyncio.wait_for(websocket.receive(), timeout=5)
+            except asyncio.TimeoutError:
+                continue
+
+            if event["type"] == "websocket.disconnect":
+                return
+
+    except WebSocketDisconnect:
+        return
+
+

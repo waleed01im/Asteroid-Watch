@@ -1,14 +1,16 @@
-import httpx
-from dotenv import load_dotenv
-import os
-import time
 import asyncio
-from publisher import publish_asteroids
+import os
+import httpx
+
 from datetime import datetime, timedelta, timezone
+from dotenv import load_dotenv
+from publisher import publish_asteroids
 
 load_dotenv()
 
+
 async def fetch_asteroids(start_date, end_date):
+
     url = "https://api.nasa.gov/neo/rest/v1/feed"
 
     params = {
@@ -18,6 +20,7 @@ async def fetch_asteroids(start_date, end_date):
     }
 
     max_attempts = 3
+
     async with httpx.AsyncClient(timeout=5.0) as client:
 
         for attempt in range(1, max_attempts + 1):
@@ -43,6 +46,7 @@ async def fetch_asteroids(start_date, end_date):
                 print("Connection failed")
 
             except httpx.HTTPStatusError as e:
+
                 status = e.response.status_code
                 print("HTTP error:", status)
 
@@ -65,17 +69,29 @@ async def fetch_asteroids(start_date, end_date):
             print(f"Retrying in {delay} seconds")
             await asyncio.sleep(delay)
 
+    try:
+        return extract_approaches(data)
+
+    except (KeyError, TypeError, AttributeError):
+        print("Unexpected NASA feed structure")
+        return None
+
+
+def extract_approaches(data):
 
     result = []
 
-    for date, records in data["near_earth_objects"].items():
+    for records in data["near_earth_objects"].values():
 
         for asteroid in records:
 
-            diameter = asteroid["estimated_diameter"]["kilometers"]
-
             for approach in asteroid["close_approach_data"]:
 
+                # Only process Earth approaches
+                if approach.get("orbiting_body") != "Earth":
+                    continue
+
+                diameter = asteroid["estimated_diameter"]["kilometers"]
                 velocity = approach["relative_velocity"]
                 distance = approach["miss_distance"]
 
@@ -86,7 +102,6 @@ async def fetch_asteroids(start_date, end_date):
                     "name": asteroid["name"],
 
                     # Physical characteristics
-                    "absolute_magnitude_h": asteroid.get("absolute_magnitude_h"),
                     "diameter_min_km": diameter["estimated_diameter_min"],
                     "diameter_max_km": diameter["estimated_diameter_max"],
 
@@ -95,18 +110,17 @@ async def fetch_asteroids(start_date, end_date):
 
                     # Distance
                     "miss_distance_km": distance["kilometers"],
-                    "miss_distance_lunar": distance.get("lunar"),
-                    "miss_distance_au": distance.get("astronomical"),
 
                     # Approach information
                     "approach_date": approach["close_approach_date"],
-                    "approach_date_full": approach.get("close_approach_date_full"),
-                    "approach_epoch_ms": approach.get("epoch_date_close_approach"),
-                    "orbiting_body": approach.get("orbiting_body"),
+                    "approach_epoch_ms": approach.get(
+                        "epoch_date_close_approach"
+                    ),
 
                     # Hazard classification
-                    "is_hazardous": asteroid["is_potentially_hazardous_asteroid"],
-                    "is_sentry_object": asteroid.get("is_sentry_object")
+                    "is_hazardous": asteroid[
+                        "is_potentially_hazardous_asteroid"
+                    ]
 
                 })
 
@@ -114,13 +128,18 @@ async def fetch_asteroids(start_date, end_date):
 
 
 async def publish_once():
+
     start_date = datetime.now(timezone.utc).date()
     end_date = start_date + timedelta(days=6)
 
-    print(f"Fetching asteroid approaches from {start_date} to {end_date}")
+    print(
+        f"Fetching asteroid approaches "
+        f"from {start_date} to {end_date}"
+    )
+
     asteroids = await fetch_asteroids(
         start_date.isoformat(),
-        end_date.isoformat(),
+        end_date.isoformat()
     )
 
     if asteroids is None:
@@ -128,19 +147,41 @@ async def publish_once():
         return
 
     print(f"Total asteroids: {len(asteroids)}")
+
     if asteroids:
+
         try:
-            await asyncio.to_thread(publish_asteroids, asteroids)
+            await asyncio.to_thread(
+                publish_asteroids,
+                asteroids
+            )
+
         except Exception as exc:
-            print(f"Publishing failed ({type(exc).__name__}). Will retry on the next cycle.")
+            print(
+                f"Publishing failed ({type(exc).__name__}). "
+                "Will retry on the next cycle."
+            )
 
 
 async def main():
-    interval = int(os.getenv("PUBLISH_INTERVAL_SECONDS", "300"))
+
+    interval = int(
+        os.getenv("PUBLISH_INTERVAL_SECONDS", "180")
+    )
+
     if interval <= 0:
-        raise ValueError("PUBLISH_INTERVAL_SECONDS must be greater than zero")
+        raise ValueError(
+            "PUBLISH_INTERVAL_SECONDS must be greater than zero"
+        )
 
     while True:
+
         await publish_once()
+
         print(f"Next fetch in {interval} seconds")
+
         await asyncio.sleep(interval)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

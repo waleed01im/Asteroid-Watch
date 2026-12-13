@@ -1,5 +1,7 @@
 import os
+import math
 import psycopg
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -21,121 +23,103 @@ def save_asteroid(asteroid):
 
     data = asteroid.model_dump()
 
+    # Get configurable distance threshold
+    close_distance_km = float(
+        os.getenv("CLOSE_DISTANCE_KM", "1000000")
+    )
+
+    if not math.isfinite(close_distance_km) or close_distance_km <= 0:
+        raise ValueError(
+            "CLOSE_DISTANCE_KM must be a positive finite number"
+        )
+
+    # Calculate proximity classification
+    data["is_close"] = (
+        data["miss_distance_km"] < close_distance_km
+    )
+
     query = """
         INSERT INTO asteroids (
             asteroid_id,
             name,
-            absolute_magnitude_h,
             diameter_min_km,
             diameter_max_km,
             velocity_kmh,
             miss_distance_km,
-            miss_distance_lunar,
-            miss_distance_au,
             approach_date,
-            approach_date_full,
             approach_epoch_ms,
-            orbiting_body,
             is_hazardous,
-            is_sentry_object,
+            is_close,
             source
         )
         VALUES (
             %(asteroid_id)s,
             %(name)s,
-            %(absolute_magnitude_h)s,
             %(diameter_min_km)s,
             %(diameter_max_km)s,
             %(velocity_kmh)s,
             %(miss_distance_km)s,
-            %(miss_distance_lunar)s,
-            %(miss_distance_au)s,
             %(approach_date)s,
-            %(approach_date_full)s,
             %(approach_epoch_ms)s,
-            %(orbiting_body)s,
             %(is_hazardous)s,
-            %(is_sentry_object)s,
+            %(is_close)s,
             'nasa'
         )
-        ON CONFLICT (asteroid_id, approach_date)
-        DO UPDATE SET
-            name = EXCLUDED.name,
 
-            absolute_magnitude_h = COALESCE(
-                EXCLUDED.absolute_magnitude_h,
-                asteroids.absolute_magnitude_h
-            ),
+        ON CONFLICT (asteroid_id, approach_date)
+
+        DO UPDATE SET
+
+            name = EXCLUDED.name,
 
             diameter_min_km = EXCLUDED.diameter_min_km,
             diameter_max_km = EXCLUDED.diameter_max_km,
+
             velocity_kmh = EXCLUDED.velocity_kmh,
+
             miss_distance_km = EXCLUDED.miss_distance_km,
-
-            miss_distance_lunar = COALESCE(
-                EXCLUDED.miss_distance_lunar,
-                asteroids.miss_distance_lunar
-            ),
-
-            miss_distance_au = COALESCE(
-                EXCLUDED.miss_distance_au,
-                asteroids.miss_distance_au
-            ),
-
-            approach_date_full = COALESCE(
-                EXCLUDED.approach_date_full,
-                asteroids.approach_date_full
-            ),
 
             approach_epoch_ms = COALESCE(
                 EXCLUDED.approach_epoch_ms,
                 asteroids.approach_epoch_ms
             ),
 
-            orbiting_body = COALESCE(
-                EXCLUDED.orbiting_body,
-                asteroids.orbiting_body
-            ),
-
             is_hazardous = EXCLUDED.is_hazardous,
 
-            is_sentry_object = COALESCE(
-                EXCLUDED.is_sentry_object,
-                asteroids.is_sentry_object
-            ),
+            is_close = EXCLUDED.is_close,
 
-                        source = EXCLUDED.source,
+            source = EXCLUDED.source,
+
             version = asteroids.version + 1,
+
             changed_at = now()
+
         WHERE ROW(
             asteroids.name,
-            asteroids.absolute_magnitude_h,
             asteroids.diameter_min_km,
             asteroids.diameter_max_km,
             asteroids.velocity_kmh,
             asteroids.miss_distance_km,
-            asteroids.miss_distance_lunar,
-            asteroids.miss_distance_au,
-            asteroids.approach_date_full,
             asteroids.approach_epoch_ms,
-            asteroids.orbiting_body,
             asteroids.is_hazardous,
-            asteroids.is_sentry_object,
+            asteroids.is_close,
             asteroids.source
-        ) IS DISTINCT FROM ROW(
+        )
+
+        IS DISTINCT FROM ROW(
             EXCLUDED.name,
-            COALESCE(EXCLUDED.absolute_magnitude_h, asteroids.absolute_magnitude_h),
             EXCLUDED.diameter_min_km,
             EXCLUDED.diameter_max_km,
             EXCLUDED.velocity_kmh,
             EXCLUDED.miss_distance_km,
-            COALESCE(EXCLUDED.miss_distance_lunar, asteroids.miss_distance_lunar),
-            COALESCE(EXCLUDED.miss_distance_au, asteroids.miss_distance_au),
-            COALESCE(EXCLUDED.approach_date_full, asteroids.approach_date_full),
-            COALESCE(EXCLUDED.approach_epoch_ms, asteroids.approach_epoch_ms),
-            COALESCE(EXCLUDED.orbiting_body, asteroids.orbiting_body),
+
+            COALESCE(
+                EXCLUDED.approach_epoch_ms,
+                asteroids.approach_epoch_ms
+            ),
+
             EXCLUDED.is_hazardous,
-            COALESCE(EXCLUDED.is_sentry_object, asteroids.is_sentry_object),
+            EXCLUDED.is_close,
             EXCLUDED.source
         );
     """
@@ -188,7 +172,11 @@ def test_connection():
         with connection.cursor() as cursor:
 
             cursor.execute("SELECT 1")
-            print("PostgreSQL connected:", cursor.fetchone())
+
+            print(
+                "PostgreSQL connected:",
+                cursor.fetchone()
+            )
 
 
 if __name__ == "__main__":
