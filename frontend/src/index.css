@@ -1,7 +1,7 @@
 :root {
   --void: #050505;
   --space: #0a0a0a;
-  --panel: rgba(35, 42, 43, 0.72); 
+  --panel: rgba(24, 28, 29, 0.301); 
   --panel-solid: #151719;
   --panel-2: #202426;
   --border: #343a3c;
@@ -78,7 +78,7 @@ body {
 }
 
 .row2 { grid-template-columns: 0.65fr 1.35fr 1fr; }
-.row3 { grid-template-columns: repeat(4,minmax(0, 1fr)); width: 100%; justify-items: stretch; }
+.row3 { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); width: 100%; justify-items: stretch; }
 .row4 { grid-template-columns: 1fr; width: 100%; }
 
 @media (max-width: 1200px) {

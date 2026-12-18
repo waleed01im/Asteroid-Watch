@@ -14,10 +14,17 @@ from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from starlette.concurrency import run_in_threadpool
 
+from prometheus_client import make_asgi_app
+
 from etl.database import get_connection
 
 app = FastAPI(title="Asteroid Watch API")
+
+metrics_app = make_asgi_app()
+app.mount("/metrics", metrics_app)
+
 logger = logging.getLogger("uvicorn.error")
+
 ASTEROID_COLUMNS = """
     asteroid_id,
     approach_date,
@@ -175,7 +182,7 @@ def pipeline_status():
 async def pipeline_websocket(websocket: WebSocket):
     await websocket.accept()
 
-    overlap = timedelta(seconds=5)
+    overlap = timedelta(seconds=1)
     since = datetime.now(timezone.utc) - overlap
 
     try:

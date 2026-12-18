@@ -14,6 +14,7 @@ const COLUMNS = [
 export default function AsteroidTable({ items }) {
   const [sortBy, setSortBy] = useState("approach_date");
   const [asc, setAsc] = useState(true);
+  const [visible, setVisible] = useState(10);
   
   // Naye States: Search aur Filter ke liye
   const [searchQuery, setSearchQuery] = useState("");
@@ -103,11 +104,11 @@ export default function AsteroidTable({ items }) {
                 <td colSpan="6" className="empty-row">No asteroids found matching your criteria.</td>
               </tr>
             ) : (
-              sorted.map((r) => (
+              sorted.slice(0, visible).map((r) => (
                 <tr key={rowKey(r)}>
                   <td className="text-mono">{r.approach_date}</td>
                   <td>{r.name}</td>
-                  <td className="text-mono">{r.diameter_max_km}</td>
+                  <td className="text-mono">{r.diameter_max_km.toFixed(3)}</td>
                   <td className="text-mono">{Math.round(r.velocity_kmh).toLocaleString()}</td>
                   <td className="text-mono">{Math.round(r.miss_distance_km).toLocaleString()}</td>
                   <td>
@@ -120,6 +121,18 @@ export default function AsteroidTable({ items }) {
           </tbody>
         </table>
       </div>
+      <div className="table-more">
+  {visible < sorted.length && (
+    <button className="filter-btn" onClick={() => setVisible(visible + 10)}>
+      Show more ({sorted.length - visible} remaining)
+    </button>
+  )}
+  {visible > 10 && (
+    <button className="filter-btn" onClick={() => setVisible(10)}>
+      Hide
+    </button>
+  )}
+</div>
     </div>
   );
 }

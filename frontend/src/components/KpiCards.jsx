@@ -1,9 +1,9 @@
 import "../styles/KpiCards.css";
 
 // Internal UI Component
-function KpiCard({ icon, label, value, color = "", sub, percent }) {
+function KpiCard({ icon, label, value, color = "", sub, percent, pulse = false }) {
   return (
-    <div className={`hud-panel kpi-card ${color}`}>
+    <div className={`hud-panel kpi-card ${color} ${pulse ? "danger-pulse" : ""}`}>
       <div className="kpi-head">
         {icon}
         <span className="kpi-label">{label}</span>

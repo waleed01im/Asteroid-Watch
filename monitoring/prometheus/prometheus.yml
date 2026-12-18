@@ -1,0 +1,33 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: api
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["api:8000"]
+
+  - job_name: cadvisor
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: rabbitmq
+    scrape_interval: 2s
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: postgres
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+  
+  - job_name: worker
+    scrape_interval: 2s
+    scrape_timeout: 1s
+    dns_sd_configs:
+      - names: ["worker"]
+        type: A
+        port: 8001
+        refresh_interval: 5s

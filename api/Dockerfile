@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 
 COPY api/requirements-api.txt .
 
-RUN pip install --no-cache-dir -r requirements-api.txt
+RUN pip install -r requirements-api.txt
 
 COPY api/app/ ./api/app/
 COPY etl/__init__.py ./etl/

@@ -25,7 +25,7 @@ def save_asteroid(asteroid):
 
     # Get configurable distance threshold
     close_distance_km = float(
-        os.getenv("CLOSE_DISTANCE_KM", "1000000")
+        os.getenv("CLOSE_DISTANCE_KM", "10000000")
     )
 
     if not math.isfinite(close_distance_km) or close_distance_km <= 0:

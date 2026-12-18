@@ -18,8 +18,8 @@ export default function Earth() {
   ]);
 
   useFrame((state, delta) => {
-    if (earthRef.current) earthRef.current.rotation.y += delta * 0.05;
-    if (cloudRef.current) cloudRef.current.rotation.y += delta * 0.07; 
+    if (earthRef.current) earthRef.current.rotation.y += delta * 0.02;
+    if (cloudRef.current) cloudRef.current.rotation.y += delta * 0.04; 
   });
 
   return (

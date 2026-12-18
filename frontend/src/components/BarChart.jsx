@@ -24,10 +24,10 @@ export default function BarChart({ items, title = "Approaches per day", icon: Ic
         data: hazardous,
         backgroundColor: RED,
         hoverBackgroundColor: RED_HOVER,
-        borderRadius: 6, 
+        borderRadius: 6,
         borderSkipped: false,
-        barPercentage: 0.8,       
-        categoryPercentage: 0.8,  
+        barPercentage: 0.8,
+        categoryPercentage: 0.8,
       },
       {
         label: "Not hazardous",
@@ -36,7 +36,7 @@ export default function BarChart({ items, title = "Approaches per day", icon: Ic
         hoverBackgroundColor: SAFE_HOVER,
         borderRadius: 6,
         borderSkipped: false,
-        barPercentage: 0.8,       
+        barPercentage: 0.8,
         categoryPercentage: 0.8,
       },
     ],
@@ -74,22 +74,28 @@ export default function BarChart({ items, title = "Approaches per day", icon: Ic
       },
     },
     scales: {
-      x: { 
+      x: {
         stacked: true,
-        ticks: { 
+        ticks: {
           color: TEXT,
-          maxRotation: 30,
-          minRotation: 30,
+          maxRotation: 0,
+          minRotation: 0,
           font: { size: 9 },
-          autoSkip: false,
-        }, 
-        grid: { display: false } 
+          autoSkip: true,
+          maxTicksLimit: 10,
+          callback(value) {
+            // "2026-11-14" -> "11/14"
+            const label = this.getLabelForValue(value);
+            return label ? label.slice(5).replace("-", "/") : "";
+          },
+        },
+        grid: { display: false },
       },
       y: {
         stacked: true,
         beginAtZero: true,
         ticks: { display: false, color: TEXT, precision: 0 },
-        grid: { display: false }, 
+        grid: { display: false },
         border: { display: false },
       },
     },

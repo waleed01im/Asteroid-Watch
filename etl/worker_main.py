@@ -12,6 +12,8 @@ from models import AsteroidModel
 from database import save_asteroid, save_failed_record
 from publisher import setup_queues
 
+from prometheus_client import start_http_server
+
 load_dotenv()
 
 MAIN_QUEUE = "asteroid_jobs"
@@ -157,4 +159,5 @@ def main():
 
 
 if __name__ == "__main__":
+    start_http_server(8001, addr="0.0.0.0")
     main()

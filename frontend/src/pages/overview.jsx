@@ -51,15 +51,15 @@ export default function Overview({ items, status }) {
   let riskText = "NOMINAL";
   let riskColor = "text-safe";
 
-  if (hazardous > 0 && hazardous <= 2) {
+  if (hazardous > 0 && hazardous <= 5) {
     riskScore = "MED";
     riskText = "MODERATE";
     riskColor = "text-amber";
-  } else if (hazardous > 2 && hazardous <= 5) {
+  } else if (hazardous > 5 && hazardous <= 10) {
     riskScore = "HIGH";
     riskText = "HIGH";
     riskColor = "text-red";
-  } else if (hazardous > 5) {
+  } else if (hazardous > 10) {
     riskScore = "CRIT";
     riskText = "CRITICAL";
     riskColor = "text-red";

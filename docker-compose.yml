@@ -25,6 +25,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     healthcheck:
@@ -35,8 +37,6 @@ services:
       start_period: 10s
 
     restart: unless-stopped
-
-
 
   worker:
     image: asteroid-etl:local
@@ -61,7 +61,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
-      CLOSE_DISTANCE_KM: ${CLOSE_DISTANCE_KM:-1000000}
+      CLOSE_DISTANCE_KM: ${CLOSE_DISTANCE_KM:-10000000}
 
     depends_on:
       rabbitmq:
@@ -69,11 +69,23 @@ services:
       postgres:
         condition: service_healthy
 
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q worker_main.py /proc/1/cmdline || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
     restart: unless-stopped
 
   producer:
     image: asteroid-etl:local
+
+    build:
+      context: ./etl
+
     command: ["python", "producer_main.py"]
+
     environment:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
@@ -85,6 +97,13 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q producer_main.py /proc/1/cmdline || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
     restart: unless-stopped
 
@@ -99,6 +118,7 @@ services:
 
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      - ./monitoring/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
 
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
@@ -108,7 +128,6 @@ services:
       start_period: 30s
 
     restart: unless-stopped
-
 
   postgres:
     image: postgres:17
@@ -134,10 +153,142 @@ services:
 
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      
+    container_name: asteroid-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  rabbitmq-init:
+    image: curlimages/curl:8.10.1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ADMIN: ${RABBITMQ_USER}:${RABBITMQ_PASSWORD}
+      STATUS_USER: ${RABBITMQ_STATUS_USER}
+      STATUS_PASSWORD: ${RABBITMQ_STATUS_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        call() {
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors \
+            -u "$$ADMIN" -H "content-type: application/json" \
+            -X PUT "http://rabbitmq:15672/api/$$1" -d "$$2"
+        }
+        call "users/$$STATUS_USER" "{\"password\":\"$$STATUS_PASSWORD\",\"tags\":\"monitoring\"}"
+        call "permissions/%2F/$$STATUS_USER" '{"configure":"^$$","write":"^$$","read":".*"}'
+    restart: "no"
+  
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: asteroid-prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: asteroid-cadvisor
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: asteroid-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_SECURITY_ALLOWED_ORIGINS: "http://localhost,http://127.0.0.1"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: "1s"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  autoheal:
+    image: willfarrell/autoheal:latest
+    container_name: asteroid-autoheal
+    restart: always
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: all
+      AUTOHEAL_INTERVAL: 10
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+  
+  demo-control:
+    build:
+      context: ./control
+    container_name: asteroid-control-buttons
+    ports:
+      - "127.0.0.1:8099:8099"
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: asteroid-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
+    ports:
+      - "127.0.0.1:9187:9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped  
+
+
 
 volumes:
   postgres_data:
 
   rabbitmq_data:
-    external: true
     name: ${RABBITMQ_VOLUME:?Set RABBITMQ_VOLUME}
+
+  prometheus_data:
+  grafana_data:

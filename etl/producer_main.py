@@ -21,7 +21,7 @@ async def fetch_asteroids(start_date, end_date):
 
     max_attempts = 3
 
-    async with httpx.AsyncClient(timeout=5.0) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0)) as client:
 
         for attempt in range(1, max_attempts + 1):
 

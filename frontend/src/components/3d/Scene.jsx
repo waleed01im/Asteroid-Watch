@@ -7,7 +7,7 @@ import Asteroids from './Asteroids';
 export default function Scene({ items }) {
   return (
     <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0 }}>
-      <Canvas camera={{ position: [0, 0, 7], fov: 45 }} dpr={[1, 2]}>
+      <Canvas camera={{ position: [0, 0, 9], fov: 45 }} dpr={[1, 2]}>
         
         <ambientLight intensity={0.1} /> 
         <directionalLight position={[5, 3, 5]} intensity={2.5} color="#ffffff" />
@@ -19,7 +19,7 @@ export default function Scene({ items }) {
           <Asteroids items={items} />
         </Suspense>
         
-        <OrbitControls enablePan={false} enableZoom={true} minDistance={3} maxDistance={10} autoRotate autoRotateSpeed={0.5} />
+        <OrbitControls enablePan={false} enableZoom={true} minDistance={3} maxDistance={10} autoRotate autoRotateSpeed={0.4} />
       </Canvas>
     </div>
   );

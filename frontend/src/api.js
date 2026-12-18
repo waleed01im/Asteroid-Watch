@@ -1,12 +1,15 @@
 import mockAsteroids from "./mock/aesteroids.json";
 
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 export async function fetchAsteroids() {
   if (USE_MOCK) {
     return { items: mockAsteroids, count: mockAsteroids.length };
   }
-  const res = await fetch("/api/asteroids");
+  const from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+  .toISOString()
+  .slice(0, 10);
+const res = await fetch(`/api/asteroids?from=${from}&limit=1000`);
   if (!res.ok) throw new Error("fetchAsteroids failed (" + res.status + ")");
   return await res.json();
 }

@@ -1,8 +1,8 @@
-pika
-httpx
-psycopg[binary]
-pydantic
-tenacity
-prometheus-client
-pydantic-settings
-python-dotenv
+pika==1.5.0
+httpx==0.29.0
+psycopg[binary]==3.3.9
+pydantic==2.14.4
+tenacity==9.2.1
+prometheus_client==0.26.0
+pydantic-settings==2.16.3
+python-dotenv==1.2.4

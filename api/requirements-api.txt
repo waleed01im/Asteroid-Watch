@@ -3,6 +3,6 @@ fastapi==0.165.0
 prometheus_client==0.26.0
 pydantic-settings==2.16.3
 uvicorn[standard]==0.54.0
-psycopg[binary]
-httpx
-python-dotenv
+psycopg[binary]==3.3.9
+httpx==0.29.0
+python-dotenv==1.2.4

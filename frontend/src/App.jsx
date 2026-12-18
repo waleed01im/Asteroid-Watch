@@ -4,31 +4,30 @@ import { useStatus } from "./hooks/useStatus";
 
 // Icons
 import {  
-  FiAlertTriangle, FiBarChart2, FiTrendingUp, 
-  FiTarget, FiActivity, FiZap 
+  FiAlertTriangle, FiBarChart2, FiTrendingUp 
 } from "react-icons/fi";
 import {TbPlanet} from "react-icons/tb";
 
 // Colors
 const RED = "#f05d55"; 
 const SAFE = "#39c98a";
-const AMBER = "#f4b544";
-const CYAN = "#45bfe5";
-const PURPLE = "#9b59b6";
 
 // Components
 import AsteroidTable from "./components/AesteroidTable";
-// import AsteroidKpi from "./components/AsteroidKpi"; 
-import StatusKpi from "./components/statusKpi"; 
+import AsteroidKpi from "./components/AsteroidKpi"; 
+// import StatusKpi from "./components/statusKpi"; 
+import ScatterCard from "./components/ScatterCard";
 import BarChart from "./components/BarChart";   
 import DonutCard from "./components/DonutCard";   
 import TrendCard from "./components/TrendCard";
 import TopFastestChart from "./components/TopFastestChart";
 
+
 import Overview from "./pages/overview";
+import MonitoringPanel from "./components/MonitoringPanel";
 
 export default function App() {
-  const [page, setPage] = useState("overview");
+  const [page, setPage] = useState("analytics");
   const { items, loading, error } = useAsteroids();
   const { status, error: statusError } = useStatus();
 
@@ -36,15 +35,6 @@ export default function App() {
   const total = items.length;
   const hazardous = items.filter((r) => r.is_hazardous).length;
   
-  // Miss Distance (Close approach limit: e.g., 10 million km)
-  const closeApproach = items.filter((r) => parseFloat(r.miss_distance_km) < 10000000).length;
-  
-  // Size (Large: e.g., > 1 km)
-  const largeAsteroids = items.filter((r) => parseFloat(r.diameter_km) > 1).length;
-  
-  // Velocity (Fast: e.g., > 50,000 km/h)
-  const fastAsteroids = items.filter((r) => parseFloat(r.velocity_kmh) > 50000).length;
-
   return (
     <div className="app">
       <header className="topbar">
@@ -56,6 +46,7 @@ export default function App() {
         <nav className="tabs">
           <button className={page === "overview" ? "tab active" : "tab"} onClick={() => setPage("overview")}>TRACKER</button>
           <button className={page === "analytics" ? "tab active" : "tab"} onClick={() => setPage("analytics")}>IMAGERY</button>
+          <button className={page === "Grafana" ? "tab active" : "tab"} onClick={() => setPage("Grafana")}>GRAFANA</button>
         </nav>
         <div className="top-status">
           {page === "overview" && (
@@ -68,6 +59,7 @@ export default function App() {
             <span className="live-dot"></span> DATA ANALYTICS
             </>
           )}
+          
         </div>
       </header>
 
@@ -85,7 +77,7 @@ export default function App() {
             <>
               {/* Row 1: Status KPIs */}
               <div className="row row1">
-                {status && <StatusKpi status={status} />}
+                <AsteroidKpi items={items}/>
               </div>
               
               {/* Row 2: Main Charts */}
@@ -106,33 +98,7 @@ export default function App() {
                   centerValue={total}
                   centerLabel="Tracked"
                 />
-                <DonutCard
-                  title="Miss distance" icon={FiTarget}
-                  slices={[
-                    { label: "Close (< 10M km)", value: closeApproach, color: AMBER },
-                    { label: "Far (> 10M km)", value: total - closeApproach, color: CYAN },
-                  ]}
-                  centerValue={closeApproach}
-                  centerLabel="Close"
-                />
-                <DonutCard
-                  title="Asteroid size" icon={FiActivity}
-                  slices={[
-                    { label: "Large (> 1 km)", value: largeAsteroids, color: PURPLE },
-                    { label: "Small (< 1 km)", value: total - largeAsteroids, color: CYAN },
-                  ]}
-                  centerValue={largeAsteroids}
-                  centerLabel="Large"
-                />
-                <DonutCard
-                  title="Velocity" icon={FiZap}
-                  slices={[
-                    { label: "Fast (> 50k km/h)", value: fastAsteroids, color: RED },
-                    { label: "Slow (< 50k km/h)", value: total - fastAsteroids, color: SAFE },
-                  ]}
-                  centerValue={fastAsteroids}
-                  centerLabel="Fast"
-                />
+                <ScatterCard items={items} />
               </div>
 
               {/* Row 4: Data Table */}
@@ -142,6 +108,10 @@ export default function App() {
             </>
           )}
         </>
+      )}
+
+      {page === "Grafana" && (
+        <MonitoringPanel />
       )}
     </div>
   );
