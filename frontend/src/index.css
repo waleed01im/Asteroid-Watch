@@ -77,8 +77,8 @@ body {
   margin-bottom: 16px;
 }
 
-.row2 { grid-template-columns: 0.65fr 1.35fr 1fr; }
-.row3 { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); width: 100%; justify-items: stretch; }
+.row2 { grid-template-columns: 0.45fr 1.60fr 0.95fr; }
+.row3 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.5fr); width: 100%; justify-items: stretch; }
 .row4 { grid-template-columns: 1fr; width: 100%; }
 
 @media (max-width: 1200px) {

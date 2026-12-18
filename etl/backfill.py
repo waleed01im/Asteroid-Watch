@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from producer_main import fetch_asteroids
 from publisher import publish_asteroids
 
-DAYS = 30
+DAYS = 90
 
 
 async def main():

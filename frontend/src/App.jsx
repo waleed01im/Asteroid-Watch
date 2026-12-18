@@ -59,6 +59,11 @@ export default function App() {
             <span className="live-dot"></span> DATA ANALYTICS
             </>
           )}
+          {page === "Grafana" && (
+            <>
+            <span className="live-dot"></span> PIPELINE DASHBOARD
+            </>
+          )}
           
         </div>
       </header>
@@ -82,13 +87,6 @@ export default function App() {
               
               {/* Row 2: Main Charts */}
               <div className="row row2">
-                <BarChart items={items} icon={FiBarChart2} title="Approaches per day" />
-                <TrendCard items={items} icon={FiTrendingUp} title="Total Approaches Trend" />
-                <TopFastestChart items={items} />
-              </div>
-
-              {/* Row 3: 4 Donut Cards (Full Grid) */}
-              <div className="row row3">
                 <DonutCard
                   title="Hazard vs safe" icon={FiAlertTriangle}
                   slices={[
@@ -98,6 +96,13 @@ export default function App() {
                   centerValue={total}
                   centerLabel="Tracked"
                 />
+                <TrendCard items={items} icon={FiTrendingUp} title="Total Approaches Trend" />
+                <TopFastestChart items={items} />
+              </div>
+
+              {/* Row 3: 4 Donut Cards (Full Grid) */}
+              <div className="row row3">
+                <BarChart items={items} icon={FiBarChart2} title="Approaches per day" />
                 <ScatterCard items={items} />
               </div>
 
