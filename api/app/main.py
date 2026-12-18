@@ -14,6 +14,9 @@ from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from starlette.concurrency import run_in_threadpool
 
+import time
+from prometheus_client.core import GaugeMetricFamily, REGISTRY
+
 from prometheus_client import make_asgi_app
 
 from etl.database import get_connection
@@ -22,6 +25,36 @@ app = FastAPI(title="Asteroid Watch API")
 
 metrics_app = make_asgi_app()
 app.mount("/metrics", metrics_app)
+
+
+_db_cache = {"value": None, "ts": 0}
+
+class DbCountsCollector:
+    def collect(self):
+        now = time.time()
+        if _db_cache["value"] is None or (now - _db_cache["ts"]) > 5:
+            try:
+                with get_connection() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT COUNT(*) FROM asteroids")
+                        _db_cache["value"] = cur.fetchone()[0]
+                        _db_cache["ts"] = now
+            except Exception:
+                _db_cache["value"] = None
+
+        g = GaugeMetricFamily(
+            "asteroid_rows_total",
+            "Total rows in asteroids table",
+        )
+        g.add_metric(
+            [],
+            _db_cache["value"]
+            if _db_cache["value"] is not None
+            else float("nan"),
+        )
+        yield g
+
+REGISTRY.register(DbCountsCollector())
 
 logger = logging.getLogger("uvicorn.error")
 

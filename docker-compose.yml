@@ -38,45 +38,68 @@ services:
 
     restart: unless-stopped
 
-  worker:
+  worker-1:
     image: asteroid-etl:local
-
     build:
       context: ./etl
-
+    container_name: asteroidwatch-worker-1
     command: ["python", "worker_main.py"]
-
-    deploy:
-      replicas: 2
-
     environment:
+      WORKER_NAME: worker-1
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
-
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-
       CLOSE_DISTANCE_KM: ${CLOSE_DISTANCE_KM:-10000000}
-
+      PROCESS_DELAY_MS: "1000"
     depends_on:
       rabbitmq:
         condition: service_healthy
       postgres:
         condition: service_healthy
-
     healthcheck:
       test: ["CMD-SHELL", "grep -q worker_main.py /proc/1/cmdline || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 15s
-
     restart: unless-stopped
+
+  worker-2:
+    image: asteroid-etl:local
+    container_name: asteroidwatch-worker-2
+    command: ["python", "worker_main.py"]
+    environment:
+      WORKER_NAME: worker-2
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CLOSE_DISTANCE_KM: ${CLOSE_DISTANCE_KM:-10000000}
+      PROCESS_DELAY_MS: "1000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q worker_main.py /proc/1/cmdline || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
 
   producer:
     image: asteroid-etl:local

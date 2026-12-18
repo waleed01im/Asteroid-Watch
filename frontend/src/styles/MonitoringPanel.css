@@ -1,4 +1,5 @@
 .monitoring-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: calc(100vh - 64px);
@@ -74,13 +75,6 @@
   color: var(--safe);
 }
 
-.demo-last {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
-  color: var(--cyan-2);
-  margin-left: auto;
-}
-
 .stat-row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -115,7 +109,8 @@
 
 .stat-card.ok .stat-value { color: var(--safe); }
 .stat-card.bad .stat-value { color: var(--red); }
-.stat-card.danger .stat-value { color: var(--red); }
+.stat-card.warn .stat-value { color: var(--amber); }
+.stat-card.idle .stat-value { color: var(--muted); }
 
 .stat-dot {
   position: absolute;
@@ -124,6 +119,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: var(--muted);
 }
 
 .stat-card.ok .stat-dot {
@@ -136,15 +132,13 @@
   box-shadow: 0 0 8px var(--red);
 }
 
-.stat-card.danger .stat-dot {
-  background: var(--red);
-  box-shadow: 0 0 8px var(--red);
-  animation: pulseDot 1.2s infinite;
+.stat-card.warn .stat-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
 }
 
-@keyframes pulseDot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+.stat-card.idle .stat-dot {
+  background: var(--muted);
 }
 
 .grafana-shell {
@@ -161,4 +155,103 @@
   height: 100%;
   border: none;
   display: block;
+}
+
+/* Grafana loading placeholder */
+.grafana-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--space);
+  color: var(--text-2);
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--cyan);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.placeholder-title {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.placeholder-sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.retry-btn {
+  margin-top: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.retry-btn:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  animation: toastIn 0.2s ease-out;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.toast-ok .toast-dot {
+  background: var(--safe);
+  box-shadow: 0 0 8px var(--safe);
+}
+
+.toast-bad .toast-dot {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
 }

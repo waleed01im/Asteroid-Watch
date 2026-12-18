@@ -2,6 +2,8 @@ import pika
 import os
 import json
 import time
+
+import socket                        
 import threading
 import psycopg
 
@@ -12,7 +14,11 @@ from models import AsteroidModel
 from database import save_asteroid, save_failed_record
 from publisher import setup_queues
 
-from prometheus_client import start_http_server
+from prometheus_client import (
+    start_http_server,
+    Counter,
+    Gauge,
+)
 
 load_dotenv()
 
@@ -20,6 +26,23 @@ MAIN_QUEUE = "asteroid_jobs"
 MAX_ATTEMPTS = 3
 
 stop_event = threading.Event()
+
+# --- Worker identity + Prometheus metrics ---
+WORKER_ID = os.getenv("WORKER_NAME") or os.getenv("HOSTNAME") or socket.gethostname()
+
+WORKER_ALIVE = Gauge(
+    "worker_alive",
+    "1 while worker is alive",
+    ["worker"],
+)
+BATCHES_PROCESSED = Counter(
+    "worker_batches_processed_total",
+    "Messages processed",
+)
+BATCHES_FAILED = Counter(
+    "worker_batches_failed_total",
+    "Messages failed",
+)
 
 
 def save_with_retry(operation, *args):
@@ -50,8 +73,6 @@ def on_message(channel, method, properties, body):
         f"Redelivered: {method.redelivered}",
         flush=True
     )
-
-
 
     try:
 
@@ -86,6 +107,7 @@ def on_message(channel, method, properties, body):
                 requeue=False
             )
 
+            BATCHES_FAILED.inc()          # NEW
             print("Message sent to dead-letter queue")
 
         except Exception as error:
@@ -105,6 +127,7 @@ def on_message(channel, method, properties, body):
             delivery_tag=method.delivery_tag
         )
 
+        BATCHES_PROCESSED.inc()           # NEW
         print(f"Saved and acknowledged: {asteroid.name}")
 
     except Exception as e:
@@ -113,6 +136,7 @@ def on_message(channel, method, properties, body):
 
         # Stop worker without acknowledging the message
         stop_event.set()
+
 
 def main():
 
@@ -160,4 +184,5 @@ def main():
 
 if __name__ == "__main__":
     start_http_server(8001, addr="0.0.0.0")
+    WORKER_ALIVE.labels(worker=WORKER_ID).set(1)      
     main()

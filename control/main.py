@@ -2,6 +2,7 @@ import json
 import os
 import pika
 from datetime import datetime, timezone
+import urllib.request
 import docker
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -110,24 +111,32 @@ def start_db():
 
 @app.post("/demo/burst")
 def burst(count: int = 8):
-    now = datetime.now(timezone.utc)
-    today = now.date().isoformat()
-    msgs = []
-    for i in range(count):
-        m = {
-            "asteroid_id": f"burst-{int(now.timestamp())}-{i}",
-            "name": f"BURST-{i} (test)",
-            "diameter_min_km": 0.1,
-            "diameter_max_km": 0.25,
-            "velocity_kmh": 45000.0 + i * 1000,
-            "miss_distance_km": 5_000_000.0 + i * 100_000,
-            "approach_date": today,
-            "is_hazardous": (i % 4 == 0),
-        }
-        msgs.append(json.dumps(m).encode())
-    _publish(msgs)
-    return {"ok": True, "action": "burst", "count": count}
+    with urllib.request.urlopen(
+        f"http://api:8000/api/asteroids?limit={count}", timeout=5
+    ) as r:
+        data = json.loads(r.read().decode())
 
+    items = data.get("items", [])
+    if not items:
+        return {"ok": False, "error": "no asteroids in API to replay"}
+
+    msgs = []
+    for a in items[:count]:
+        payload = {
+            "asteroid_id": a["asteroid_id"],
+            "name": a["name"],
+            "diameter_min_km": a["diameter_min_km"],
+            "diameter_max_km": a["diameter_max_km"],
+            "velocity_kmh": a["velocity_kmh"],
+            "miss_distance_km": a["miss_distance_km"],
+            "approach_date": a["approach_date"],
+            "approach_epoch_ms": a.get("approach_epoch_ms"),
+            "is_hazardous": a["is_hazardous"],
+        }
+        msgs.append(json.dumps(payload).encode())
+
+    _publish(msgs)
+    return {"ok": True, "action": "replay", "count": len(msgs)}
 
 @app.post("/demo/bad")
 def bad():
